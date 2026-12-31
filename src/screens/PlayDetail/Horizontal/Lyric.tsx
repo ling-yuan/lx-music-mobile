@@ -11,6 +11,7 @@ import { setSpText } from '@/utils/pixelRatio'
 import playerState from '@/store/player/state'
 import { scrollTo } from '@/utils/scroll'
 import PlayLine, { type PlayLineType } from '../components/PlayLine'
+import KaraokeLine from '../components/KaraokeLine'
 // import { screenkeepAwake } from '@/utils/nativeModules/utils'
 // import { log } from '@/utils/log'
 // import { toast } from '@/utils/tools'
@@ -51,11 +52,11 @@ const LrcLine = memo(({ line, lineNum, activeLine, onLayout }: LineProps) => {
   // https://stackoverflow.com/a/72822360
   return (
     <View style={styles.line} onLayout={handleLayout}>
-      <AnimatedColorText style={{
+      <KaraokeLine line={line} active={activeLine == lineNum} style={{
         ...styles.lineText,
         textAlign,
         lineHeight,
-      }} textBreakStrategy="simple" color={colors[0]} opacity={colors[2]} size={size}>{line.text}</AnimatedColorText>
+      }} color={colors[0]} opacity={colors[2]} size={size} />
       {
         line.extendedLyrics.map((lrc, index) => {
           return (<AnimatedColorText style={{
@@ -105,12 +106,13 @@ export default () => {
     if (index < 0) return
     if (flatListRef.current) {
       // console.log('handleScrollToActive', index)
-      if (scrollInfoRef.current && lineRef.current.line - lineRef.current.prevLine == 1) {
-        let offset = listLayoutInfoRef.current.spaceHeight
-        for (let line = 0; line < index; line++) {
-          offset += listLayoutInfoRef.current.lineHeights[line]
-        }
-        offset += (listLayoutInfoRef.current.lineHeights[line] ?? 0) / 2
+      let offset = listLayoutInfoRef.current.spaceHeight
+      for (let lineNum = 0; lineNum < index; lineNum++) {
+        offset += listLayoutInfoRef.current.lineHeights[lineNum]
+      }
+      offset += listLayoutInfoRef.current.lineHeights[index] / 2
+      // Newly loaded lyrics may not have layout measurements yet.
+      if (scrollInfoRef.current && lineRef.current.line - lineRef.current.prevLine == 1 && Number.isFinite(offset)) {
         try {
           scrollCancelRef.current = scrollTo(flatListRef.current, scrollInfoRef.current, offset - scrollInfoRef.current.layoutMeasurement.height * 0.42, 600, () => {
             scrollCancelRef.current = null
@@ -237,6 +239,10 @@ export default () => {
   }, [isShowLyricProgressSetting])
 
   const handleScrollToIndexFailed: FlatListType['onScrollToIndexFailed'] = (info) => {
+    flatListRef.current?.scrollToOffset({
+      offset: listLayoutInfoRef.current.spaceHeight + info.averageItemLength * info.index,
+      animated: false,
+    })
     void wait().then(() => {
       handleScrollToActive(info.index)
     })
