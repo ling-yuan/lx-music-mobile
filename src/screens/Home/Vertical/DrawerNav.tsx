@@ -12,6 +12,7 @@ import type { InitState } from '@/store/common/state'
 import { exitApp, setNavActiveId } from '@/core/common'
 import Text from '@/components/common/Text'
 import { useSettingValue } from '@/store/setting/hook'
+import { useListeningTime } from '@/store/listeningTime/hook'
 
 const styles = createStyle({
   container: {
@@ -30,6 +31,12 @@ const styles = createStyle({
   headerText: {
     textAlign: 'center',
     marginLeft: 16,
+  },
+  listeningTime: {
+    alignItems: 'center',
+    paddingLeft: 10,
+    paddingRight: 10,
+    paddingBottom: 15,
   },
   menus: {
     flex: 1,
@@ -57,15 +64,42 @@ const styles = createStyle({
   },
 })
 
-const Header = () => {
+const formatListeningTime = (seconds: number, t: ReturnType<typeof useI18n>) => {
+  const totalMinutes = Math.floor(seconds / 60)
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  if (hours > 0) {
+    return minutes > 0
+      ? `${t('listening_time_hour', { num: hours })}${t('listening_time_minute', { num: minutes })}`
+      : t('listening_time_hour', { num: hours })
+  }
+  return t('listening_time_minute', { num: totalMinutes })
+}
+
+const ListeningTime = () => {
+  const t = useI18n()
+  const theme = useTheme()
+  const { todayTime, totalTime } = useListeningTime()
+
+  return (
+    <View style={styles.listeningTime}>
+      <Text numberOfLines={1} size={13} color={theme['c-primary-dark-100-alpha-300']}>
+        {t('listening_time_today')} {formatListeningTime(todayTime, t)} · {t('listening_time_total')} {formatListeningTime(totalTime, t)}
+      </Text>
+    </View>
+  )
+}
+
+const Header = ({ showListeningTime }: { showListeningTime: boolean }) => {
   const theme = useTheme()
   const statusBarHeight = useStatusbarHeight()
   return (
     <View style={{ paddingTop: statusBarHeight, backgroundColor: theme['c-primary-light-700-alpha-500'] }}>
-      <View style={styles.header}>
+      <View style={{ ...styles.header, paddingBottom: showListeningTime ? 15 : 50 }}>
         <Icon name="logo" color={theme['c-primary-dark-100-alpha-300']} size={28} />
         <Text style={styles.headerText} size={28} color={theme['c-primary-dark-100-alpha-300']}>LX Music</Text>
       </View>
+      { showListeningTime ? <ListeningTime /> : null }
     </View>
   )
 }
@@ -101,6 +135,7 @@ export default memo(() => {
   // console.log('render drawer nav')
   const showBackBtn = useSettingValue('common.showBackBtn')
   const showExitBtn = useSettingValue('common.showExitBtn')
+  const showListeningTime = useSettingValue('player.isEnableListeningTime')
 
   const handlePress = (id: IdType) => {
     switch (id) {
@@ -125,7 +160,7 @@ export default memo(() => {
 
   return (
     <View style={{ ...styles.container, backgroundColor: theme['c-content-background'] }}>
-      <Header />
+      <Header showListeningTime={showListeningTime} />
       <ScrollView style={styles.menus}>
         <View style={styles.list}>
           {NAV_MENUS.map(menu => <MenuItem key={menu.id} id={menu.id} icon={menu.icon} onPress={handlePress} />)}

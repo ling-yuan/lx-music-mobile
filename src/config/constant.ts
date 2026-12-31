@@ -76,6 +76,7 @@ export const storageDataPrefix = {
   remoteLyricTip: '@remote_lyric_tip',
 
   dislikeList: '@dislike_list',
+  listeningTime: '@listening_time',
 
   userApi: '@user_api__',
 } as const
