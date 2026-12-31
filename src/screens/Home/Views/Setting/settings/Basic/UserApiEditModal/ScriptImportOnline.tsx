@@ -9,6 +9,8 @@ import { useI18n } from '@/lang'
 import { httpFetch } from '@/utils/request'
 import { handleImportScript } from './action'
 
+const urlRxp = /^https?:\/\//i
+
 interface UrlInputType {
   setText: (text: string) => void
   getText: () => string
@@ -80,29 +82,24 @@ export default forwardRef<ScriptImportOnlineType, {}>((props, ref) => {
   }))
 
   const handleImport = async() => {
-    let url = urlInputRef.current?.getText() ?? ''
-    if (!/^https?:\/\//.test(url)) {
-      url = ''
-      urlInputRef.current?.setText('')
-    }
-    if (!url.length) return
+    const inputText = urlInputRef.current?.getText() ?? ''
+    const urls = inputText.split(/\s+/).filter(url => urlRxp.test(url))
+    if (!urls.length) return
     setBtn({ disabled: true, text: t('user_api_btn_import_online_input_loading') })
-    let script: string
     try {
-      script = await httpFetch(url).promise.then(resp => resp.body) as string
-    } catch (err: any) {
-      toast(t('user_api_import_failed_tip', { message: err.message }), 'long')
-      return
+      for (const url of urls) {
+        try {
+          const script = await httpFetch(url).promise.then(resp => resp.body) as string
+          if (script.length > 9_000_000) throw new Error('Too large script')
+          await handleImportScript(script, url)
+        } catch (err: any) {
+          toast(t('user_api_import_failed_tip', { message: err.message }), 'long')
+        }
+      }
     } finally {
       setBtn({ disabled: false, text: t('user_api_btn_import_online_input_confirm') })
+      alertRef.current?.setVisible(false)
     }
-    if (script.length > 9_000_000) {
-      toast(t('user_api_import_failed_tip', { message: 'Too large script' }), 'long')
-      return
-    }
-    void handleImportScript(script)
-
-    alertRef.current?.setVisible(false)
   }
 
   return (
